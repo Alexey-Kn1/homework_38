@@ -10,6 +10,10 @@ public class Main {
 
     public static void main(String[] args) {
         try (ExecutorService es = Executors.newCachedThreadPool()) {
+            Thread maxDisplaying = new Thread(Main::findPrintMax);
+
+            maxDisplaying.start();
+
             for (int i = 0; i < ROUTES_NIMBER; i++) {
                 es.execute(
                         () -> {
@@ -25,29 +29,43 @@ public class Main {
 
                             synchronized (sizeToFreq) {
                                 sizeToFreq.compute(letterRepetitionsNumber, (k, v) -> v == null ? 1 : v + 1);
+
+                                sizeToFreq.notify();
                             }
                         }
                 );
             }
+
+            maxDisplaying.interrupt();
         }
 
-        int mostRepeated = 0;
-        int maxRepetitionsCount = 0;
+        System.out.println("Полученные размеры:");
 
         for (Map.Entry<Integer, Integer> element : sizeToFreq.entrySet()) {
-            if (element.getValue() > maxRepetitionsCount) {
-                mostRepeated = element.getKey();
-                maxRepetitionsCount = element.getValue();
-            }
+            System.out.printf("- %d (%d раз)\n", element.getKey(), element.getValue());
         }
+    }
 
-        System.out.printf("Самое частое количество повторений %d (встретилось %d раз)\n", mostRepeated, maxRepetitionsCount);
+    private static void findPrintMax() {
+        while (!Thread.interrupted()) {
+            synchronized (sizeToFreq) {
+                try {
+                    sizeToFreq.wait();
+                } catch (InterruptedException e) {
+                    return;
+                }
 
-        System.out.println("Другие размеры:");
+                int mostRepeated = 0;
+                int maxRepetitionsCount = 0;
 
-        for (Map.Entry<Integer, Integer> element : sizeToFreq.entrySet()) {
-            if (element.getKey() != mostRepeated) {
-                System.out.printf("- %d (%d раз)\n", element.getKey(), element.getValue());
+                for (Map.Entry<Integer, Integer> element : sizeToFreq.entrySet()) {
+                    if (element.getValue() > maxRepetitionsCount) {
+                        mostRepeated = element.getKey();
+                        maxRepetitionsCount = element.getValue();
+                    }
+                }
+
+                System.out.printf("Самое частое количество повторений %d (встретилось %d раз)\n", mostRepeated, maxRepetitionsCount);
             }
         }
     }
